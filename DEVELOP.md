@@ -8,6 +8,7 @@ Dit document beschrijft hoe we branches beheren en hoe we de major versie verhog
 - **Pull requests**: werk-branches → main voor releases.
 
 ## Versiebeheer met GitVersion
+- Azure Pipelines en GitHub Actions gebruiken GitVersion 7.0.1. Valideer wijzigingen in `GitVersion.yml` met `dotnet gitversion config validate --config GitVersion.yml`.
 - **Mode**: ContinuousDeployment; elke commit resulteert in een nieuwe buildversie.
 - **SemVer bump tokens** in commit messages:
   - `+semver: major` of `+semver: breaking`

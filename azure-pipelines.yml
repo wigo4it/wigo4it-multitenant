@@ -26,28 +26,34 @@ steps:
       version: $(DOTNET_VERSION)
 
   - script: |
-      dotnet tool install GitVersion.Tool -g
-      dotnet gitversion /config GitVersion.yml /output json > gitversion.json
+      set -e
+      dotnet tool install GitVersion.Tool -g --version 7.0.1
+      dotnet gitversion --config GitVersion.yml --output json > gitversion.json
       cat gitversion.json
     displayName: 'Determine Version'
 
   - bash: |
+      set -euo pipefail
       GITVERSION_JSON=$(cat gitversion.json)
       SEMVER=$(echo "$GITVERSION_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin)['SemVer'])")
       FULLSEMVER=$(echo "$GITVERSION_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin)['FullSemVer'])")
       INFORMATIONAL=$(echo "$GITVERSION_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin)['InformationalVersion'])")
       BRANCHNAME=$(echo "$GITVERSION_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin)['BranchName'])")
-      PRERELEASETAG=$(echo "$GITVERSION_JSON" | python3 -c "import sys, json; d=json.load(sys.stdin); print(d.get('PreReleaseTag', ''))")
+      PRERELEASELABEL=$(echo "$GITVERSION_JSON" | python3 -c "import sys, json; print(json.load(sys.stdin)['PreReleaseLabel'])")
+      if [[ -z "$SEMVER" || -z "$FULLSEMVER" || -z "$INFORMATIONAL" ]]; then
+        echo "##vso[task.logissue type=error]GitVersion returned an empty SemVer, FullSemVer or InformationalVersion."
+        exit 1
+      fi
       echo "##vso[task.setvariable variable=GitVersion.semVer]$SEMVER"
       echo "##vso[task.setvariable variable=GitVersion.fullSemVer]$FULLSEMVER"
       echo "##vso[task.setvariable variable=GitVersion.informationalVersion]$INFORMATIONAL"
       echo "##vso[task.setvariable variable=GitVersion.branchName]$BRANCHNAME"
-      echo "##vso[task.setvariable variable=GitVersion.preReleaseTag]$PRERELEASETAG"
+      echo "##vso[task.setvariable variable=GitVersion.preReleaseLabel]$PRERELEASELABEL"
       echo "SemVer: $SEMVER"
       echo "FullSemVer: $FULLSEMVER"
       echo "InformationalVersion: $INFORMATIONAL"
       echo "BranchName: $BRANCHNAME"
-      echo "PreReleaseTag: $PRERELEASETAG"
+      echo "PreReleaseLabel: $PRERELEASELABEL"
     displayName: 'Set GitVersion variables'
 
   - script: |
@@ -55,7 +61,7 @@ steps:
       echo "FullSemVer: $(GitVersion.fullSemVer)"
       echo "InformationalVersion: $(GitVersion.informationalVersion)"
       echo "BranchName: $(GitVersion.branchName)"
-      echo "PreReleaseTag: $(GitVersion.preReleaseTag)"
+      echo "PreReleaseLabel: $(GitVersion.preReleaseLabel)"
     displayName: 'Display GitVersion outputs'
 
   - task: DotNetCoreCLI@2
