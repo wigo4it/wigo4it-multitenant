@@ -114,7 +114,18 @@ builder.Services.ConfigurePerTenant<MyTenantOptions, MyTenantInfo>((options, ten
 });
 ```
 
-of gebruik `Options` binding:
+Of bind de options rechtstreeks aan de tenantconfiguratie. Geef hetzelfde tenant-infotype
+op als bij `AddWigo4itMultiTenant<MyTenantInfo>`:
+
+```csharp
+builder.Services.AddOptions<MyTenantOptions>()
+    .BindConfigurationPerTenant<MyTenantOptions, MyTenantInfo>("MyTenantOptions");
+```
+
+Gebruik `""` in plaats van `"MyTenantOptions"` om aan de volledige tenantconfiguratie
+te binden. Bij registratie met het standaardtype `Wigo4itTenantInfo` blijft de korte
+overload beschikbaar:
+
 ```csharp
 builder.Services.AddOptions<MyTenantOptions>().BindConfigurationPerTenant("MyTenantOptions");
 ```

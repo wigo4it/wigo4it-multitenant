@@ -1,4 +1,5 @@
-﻿using Finbuckle.MultiTenant.Abstractions;
+﻿using Finbuckle.MultiTenant;
+using Finbuckle.MultiTenant.Abstractions;
 using Finbuckle.MultiTenant.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -139,6 +140,51 @@ public class MultiLevelConfigurationTests
         Assert.That(resolvedOptions.Level2, Is.EqualTo("L2 value"));
         Assert.That(resolvedOptions.Level3, Is.EqualTo("L3 value"));
         Assert.That(resolvedOptions.Shared, Is.EqualTo("gemeente"));
+    }
+
+    [TestCase("")]
+    [TestCase("MyOptions")]
+    public async Task OptionsBlijvenGescheidenMetEigenTenantInfo(string sectionPath)
+    {
+        var prefix = sectionPath.Length == 0 ? "" : $"{sectionPath}:";
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    [$"Tenants:9446:Environments:dev:Gemeenten:0363:{prefix}Shared"] = "Amsterdam",
+                    [$"Tenants:9446:Environments:dev:Gemeenten:0363:{prefix}Level1"] = "Alleen Amsterdam",
+                    [$"Tenants:1234:Environments:dev:Gemeenten:0599:{prefix}Shared"] = "Rotterdam",
+                }
+            )
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddWigo4itMultiTenant<TestTenantInfo>(_ => Task.FromResult<string?>(null));
+        services.AddOptions<MyOptions>().BindConfigurationPerTenant<MyOptions, TestTenantInfo>(sectionPath);
+
+        await using var provider = services.BuildServiceProvider();
+        var store = provider.GetRequiredService<IMultiTenantStore<TestTenantInfo>>();
+        var contextSetter = provider.GetRequiredService<IMultiTenantContextSetter>();
+        var amsterdam = await store.GetAsync("9446-dev-0363");
+        var rotterdam = await store.GetAsync("1234-dev-0599");
+        Assert.That(amsterdam, Is.Not.Null);
+        Assert.That(rotterdam, Is.Not.Null);
+
+        var amsterdamOptions = ResolveOptions(amsterdam!);
+        var rotterdamOptions = ResolveOptions(rotterdam!);
+
+        Assert.That(amsterdamOptions.Shared, Is.EqualTo("Amsterdam"));
+        Assert.That(amsterdamOptions.Level1, Is.EqualTo("Alleen Amsterdam"));
+        Assert.That(rotterdamOptions.Shared, Is.EqualTo("Rotterdam"));
+        Assert.That(rotterdamOptions.Level1, Is.Null);
+
+        MyOptions ResolveOptions(TestTenantInfo tenant)
+        {
+            contextSetter.MultiTenantContext = new MultiTenantContext<TestTenantInfo>(tenant);
+            using var scope = provider.CreateScope();
+            return scope.ServiceProvider.GetRequiredService<IOptions<MyOptions>>().Value;
+        }
     }
 
     [Test]
